@@ -30,8 +30,11 @@ AppPublisher={#AppPublisher}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-LicenseFile={#SourceDir}\CONDITIONS.txt
-InfoAfterFile={#SourceDir}\LISEZ-MOI.txt
+; Les deux documents viennent de build\docs et non du dossier compile :
+; PyInstaller 6 range toutes les donnees dans _internal, y compris celles
+; destinees a l'utilisateur, et les y laisser reviendrait a les cacher.
+LicenseFile=docs\CONDITIONS.txt
+InfoAfterFile=docs\LISEZ-MOI.txt
 OutputDir=..\dist
 OutputBaseFilename=Bechard Humaniser Setup
 SetupIconFile=bh.ico
@@ -68,6 +71,9 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; \
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
+; Poses a la racine, la ou un client pensera a les chercher.
+Source: "docs\LISEZ-MOI.txt";  DestDir: "{app}"; Flags: ignoreversion
+Source: "docs\CONDITIONS.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
