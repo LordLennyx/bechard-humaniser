@@ -69,7 +69,11 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; \
     GroupDescription: "Raccourcis :"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; \
+; selftest.log est ecrit par "--selftest" pendant la mise au point, a cote de
+; l'executable.  Sans cette exclusion il partait dans le paquet distribue - et
+; il contient l'empreinte materielle de la machine de compilation, ce qui n'a
+; rien a faire chez un client.
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "selftest.log,editeur.pub.bak"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 ; Poses a la racine, la ou un client pensera a les chercher.
 Source: "docs\LISEZ-MOI.txt";  DestDir: "{app}"; Flags: ignoreversion
