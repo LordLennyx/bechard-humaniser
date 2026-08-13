@@ -1,0 +1,40 @@
+# Environnement et compilation
+.venv/
+build/work*/
+dist/
+*.spec.bak
+__pycache__/
+*.pyc
+
+# Modeles ONNX : 565 Mo, recuperes par outils/telecharger_modeles.py
+bh/models/
+
+# Secrets : ne doivent jamais entrer dans l'historique
+*.pem
+*.key
+editeur.pub
+licence.key
+licences emises.csv
+cle*priv*
+
+# Outils internes de l'editeur
+keygen/
+bh/licensing/signer.py
+
+# Corpus et sorties de tests
+calib/human/
+calib/human_fr/
+calib/ai/
+calib/real_ai/
+calib/nettoye/
+calib/detector/
+tests/fixtures/
+tests/render/
+tests/out/
+tests/*.log
+*.log
+
+# Tests des outils d'emission : ils importent le generateur, non publie
+tests/test_licence_bout_en_bout.py
+tests/test_licensing.py
+build/keygen.spec

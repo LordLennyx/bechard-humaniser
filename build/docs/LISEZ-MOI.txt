@@ -1,0 +1,81 @@
+BECHARD HUMANISER
+Lennyx IT
+
+
+INSTALLATION
+------------
+Aucune installation. Copiez ce dossier où vous voulez et lancez
+« Bechard Humaniser.exe ».
+
+Gardez le dossier entier : le fichier .exe seul ne fonctionne pas, il a besoin
+du dossier _internal qui l'accompagne.
+
+
+UTILISATION
+-----------
+1. Déposez un document dans la fenêtre, ou collez votre texte.
+2. Cliquez sur Analyser. Un score s'affiche.
+3. Cliquez sur Humaniser.
+4. Ouvrez ou enregistrez le résultat.
+
+Votre document d'origine n'est jamais modifié : un nouveau fichier est écrit à
+côté, avec la mention « (humanised) ».
+
+
+CE QUE FAIT L'APPLICATION
+-------------------------
+Elle repère les marques d'écriture automatique — vocabulaire type, tournures
+de remplissage, connecteurs en tête de phrase, ponctuation typographique — et
+les retire.
+
+Elle ne réécrit pas vos phrases et ne déplace rien : la mise en forme, les
+polices, les images et la pagination restent celles de votre document.
+
+
+CONFIDENTIALITÉ
+---------------
+Tout se passe sur votre ordinateur. Aucun texte n'est envoyé sur Internet,
+aucun compte, aucun abonnement, aucune connexion nécessaire.
+
+
+ACTIVATION
+----------
+Au premier lancement, une fenêtre affiche l'empreinte de votre poste.
+Transmettez-la à Lennyx IT, qui vous renvoie une clé de licence. Collez-la dans
+la même fenêtre.
+
+L'empreinte identifie votre ordinateur et ne révèle aucune information
+personnelle. L'activation se fait hors ligne : rien n'est transmis par
+l'application.
+
+
+CONFIGURATION
+-------------
+L'application fait tourner deux modèles de langue en local. Il lui faut :
+
+  - Windows 10 ou 11, 64 bits
+  - un processeur à 4 cœurs au minimum, 6 ou plus recommandé
+  - 8 Go de mémoire vive au minimum, 16 Go recommandé
+  - 1,1 Go d'espace disque
+
+Elle utilise tous les cœurs disponibles. Sur une machine à 6 cœurs, un mémoire
+d'une centaine de pages est traité en une dizaine de secondes ; comptez
+davantage sur une machine plus modeste.
+
+
+FORMATS ACCEPTÉS
+----------------
+Word, PDF, PowerPoint, Excel, OpenDocument, RTF, EPUB, HTML, Markdown, CSV,
+texte brut, et une vingtaine d'autres. Jusqu'à 1 Go par fichier.
+
+Un PDF scanné ne peut pas être traité : il ne contient pas de texte, seulement
+des images de texte. L'application vous le signale.
+
+
+EN CAS DE PROBLÈME
+------------------
+Ouvrez une invite de commandes dans ce dossier et lancez :
+
+    "Bechard Humaniser.exe" --selftest
+
+Un fichier selftest.log est écrit à côté. Envoyez-le au support.

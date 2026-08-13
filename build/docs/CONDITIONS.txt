@@ -1,0 +1,61 @@
+CONDITIONS D'UTILISATION — BECHARD HUMANISER
+Lennyx IT
+
+
+1. LICENCE
+
+Lennyx IT vous concède un droit d'utilisation personnel et non exclusif de
+Bechard Humaniser, pour le nombre de postes couverts par la clé de licence qui
+vous a été remise.
+
+Cette clé vous est propre. Vous ne pouvez ni la partager, ni la revendre, ni la
+publier.
+
+
+2. CE QUE VOUS NE POUVEZ PAS FAIRE
+
+  - contourner, désactiver ou modifier le contrôle de licence ;
+  - décompiler ou désassembler le logiciel ;
+  - le redistribuer, le louer ou le prêter ;
+  - l'utiliser pour produire des contenus destinés à tromper une personne sur
+    l'origine réelle d'un texte lorsque la loi ou un règlement l'interdit.
+
+
+3. VOS DOCUMENTS
+
+Le logiciel fonctionne entièrement sur votre ordinateur. Aucun texte, aucun
+document, aucune donnée personnelle n'est transmis à Lennyx IT ni à quiconque.
+Vos documents restent les vôtres et Lennyx IT n'y a jamais accès.
+
+
+4. USAGE ACADÉMIQUE ET PROFESSIONNEL
+
+Le logiciel retire d'un texte les marques d'écriture automatique. Il vous
+appartient de vérifier que l'usage que vous en faites respecte les règles de
+votre établissement, de votre employeur ou de votre client.
+
+Lennyx IT ne peut être tenu responsable d'un manquement à ces règles.
+
+
+5. GARANTIE
+
+Le logiciel est fourni en l'état. Lennyx IT ne garantit pas qu'un texte traité
+échappera à un outil de détection donné, ces outils évoluant en permanence et
+de façon indépendante.
+
+Travaillez toujours sur une copie : le logiciel n'écrase jamais votre document
+d'origine, mais aucune sauvegarde ne remplace la vôtre.
+
+
+6. RESPONSABILITÉ
+
+La responsabilité de Lennyx IT est limitée au montant que vous avez payé pour
+la licence.
+
+
+7. DROIT APPLICABLE
+
+Ces conditions sont régies par le droit applicable au siège de Lennyx IT.
+
+
+Contact : Lennyx IT
