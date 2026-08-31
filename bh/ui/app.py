@@ -61,9 +61,35 @@ def _selftest() -> int:
     lines.append(f"frozen={getattr(sys, 'frozen', False)}  base={base}")
 
     from bh.core import lm
-    check("model files", lambda: lm.status())
-    check("gpt2 perplexity", lambda: round(lm.scorer().mean_nll(
-        "The quick brown fox jumps over the lazy dog every single morning."), 3))
+
+    def model_files():
+        """Les modeles doivent etre la, et le controle doit tomber sinon.
+
+        Ce controle se contentait d'afficher ``lm.status()`` : il passait au
+        vert avec un paquet depourvu de modeles, parce que leur absence
+        degrade en silence.  Une compilation interrompue a ainsi produit un
+        installeur sans les 575 Mo de modeles, valide par un selftest PASS.
+        """
+        etat = lm.status()
+        manquants = [nom for nom in ("gpt2", "minilm") if not etat.get(nom)]
+        if manquants:
+            raise RuntimeError(
+                f"modeles absents : {', '.join(manquants)} — "
+                f"cherches dans {etat.get('models_dir')}")
+        return etat
+
+    check("model files", model_files)
+
+    def gpt2_perplexity():
+        valeur = lm.scorer().mean_nll(
+            "The quick brown fox jumps over the lazy dog every single morning.")
+        # NaN signifie « modele indisponible » : round() l'accepterait sans
+        # broncher et le controle passerait.
+        if valeur != valeur:
+            raise RuntimeError("GPT-2 ne rend aucune valeur (modele absent ?)")
+        return round(valeur, 3)
+
+    check("gpt2 perplexity", gpt2_perplexity)
     check("minilm similarity", lambda: round(lm.embedder().similarity(
         "The cat sat on the mat.", "A cat was sitting on the rug."), 3))
 
