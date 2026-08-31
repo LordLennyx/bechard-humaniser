@@ -19,6 +19,54 @@ def _wordy(text: str, minimum: int = _MIN_WORDS) -> bool:
     return len(re.findall(r"[^\W\d_]+", text, re.UNICODE)) >= minimum
 
 
+#: Elements qu'un run peut porter en plus de son texte, et qu'ecrire dans ce
+#: run detruirait.  ``run.text = ...`` remplace TOUS les enfants du run par un
+#: seul noeud de texte : une image inline, un objet incorpore ou un appel de
+#: note de bas de page disparait sans erreur ni avertissement.
+_RUN_PAYLOAD = ("drawing", "pict", "object", "footnoteReference",
+                "endnoteReference", "fldChar", "instrText")
+
+
+def _carries_object(run) -> bool:
+    """Vrai si le run contient autre chose que du texte."""
+    try:
+        xml = run._element.xml
+    except Exception:
+        return False
+    return any(f"<w:{nom}" in xml or f"<{nom}" in xml for nom in _RUN_PAYLOAD)
+
+
+def _writable_runs(runs):
+    """Les runs ou l'on peut ecrire sans rien detruire.
+
+    Un paragraphe qui melange du texte et une figure garde ainsi sa figure :
+    le texte est redistribue sur les seuls runs qui n'en portent pas.
+    """
+    return [r for r in runs if not _carries_object(r)]
+
+
+def _rewrite_runs(runs, new_text: str) -> bool:
+    """Ecrit ``new_text`` dans les runs qui peuvent le recevoir.
+
+    Rend False quand le paragraphe ne peut pas etre reecrit sans perte - il est
+    alors laisse intact, ce qui est toujours preferable a un document ampute.
+    """
+    ecrivables = _writable_runs(runs)
+    if not ecrivables:
+        return False
+    porte = "".join(r.text for r in ecrivables)
+    if not porte.strip():
+        return False
+    # Si un run porteur d'objet contient aussi du texte, redistribuer sur les
+    # seuls autres runs laisserait ce texte en double.  On prefere renoncer.
+    if any(r.text.strip() for r in runs if r not in ecrivables):
+        return False
+    for run, piece in zip(ecrivables, redistribute([r.text for r in ecrivables],
+                                                   new_text)):
+        run.text = piece
+    return True
+
+
 # ---------------------------------------------------------------------------
 class DocxAdapter(DocumentAdapter):
     """Microsoft Word.
@@ -107,8 +155,7 @@ class DocxAdapter(DocumentAdapter):
             # Preserve the paragraph's outer whitespace exactly.
             lead, _body, trail = split_kept(old)
             payload = lead + new_text.strip() + trail
-            for run, piece in zip(runs, redistribute([r.text for r in runs], payload)):
-                run.text = piece
+            _rewrite_runs(runs, payload)
 
     def save(self, out_path: str) -> None:
         self._doc.save(out_path)
@@ -235,8 +282,7 @@ class PptxAdapter(DocumentAdapter):
             runs = list(para.runs)
             if not runs:
                 continue
-            for run, piece in zip(runs, redistribute([r.text for r in runs], new_text)):
-                run.text = piece
+            _rewrite_runs(runs, new_text)
 
     def save(self, out_path: str) -> None:
         self._doc.save(out_path)

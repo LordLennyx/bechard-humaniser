@@ -38,3 +38,7 @@ tests/*.log
 tests/test_licence_bout_en_bout.py
 tests/test_licensing.py
 build/keygen.spec
+
+# Supports marketing : ce ne sont pas des sources, et ils portent des
+# coordonnees personnelles qui n'ont rien a faire dans l'historique.
+affiche/

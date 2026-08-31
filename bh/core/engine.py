@@ -603,8 +603,15 @@ class Humanizer:
                         util -= 0.45
 
                 if self.opt.preserve_length:
+                    # Seule la croissance est penalisee.  La valeur absolue
+                    # punissait aussi le raccourcissement - or nettoyer, c'est
+                    # retirer des mots : le moteur etait donc dissuade de faire
+                    # precisement ce qu'on lui demande. Sur un PDF sature, la
+                    # densite de marqueurs ne descendait qu'a moitie. Un bloc
+                    # plus court tient toujours dans son cadre ; un bloc plus
+                    # long deborde, et c'est la le seul risque a couvrir.
                     ratio = len(cand) / max(len(orig), 1)
-                    over = abs(ratio - 1.0) - self.opt.length_tolerance
+                    over = (ratio - 1.0) - self.opt.length_tolerance
                     if over > 0:
                         util -= over * 3.0
 
@@ -747,8 +754,13 @@ def humanize_text(text: str, options: Options | None = None) -> Tuple[str, Repor
 
 
 def analyze(text: str, language: str = "auto") -> Tuple[float, metrics.Metrics]:
-    """Score a text without modifying it."""
+    """Score a text without modifying it.
+
+    La note porte sur la prose seule : titres, sommaires et lignes de tableau
+    ne sont pas des phrases, et les compter comme telles fausse toutes les
+    statistiques de longueur (voir ``metrics.prose_for_scoring``).
+    """
     lang = language if language != "auto" else detect_language(text)
     h = Humanizer(Options(language=lang, use_embeddings=False))
-    m = h._measure(text, lang)
+    m = h._measure(metrics.prose_for_scoring(text), lang)
     return metrics.ai_score(m), m

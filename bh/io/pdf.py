@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional, Tuple
 
+from bh.core import metrics
 from bh.io.base import DocumentAdapter, TextUnit
 
 # Flags in PyMuPDF span dicts
@@ -36,7 +37,6 @@ _FLAG_BOLD = 1 << 4
 _FLAG_SERIF = 1 << 2
 _FLAG_MONO = 1 << 3
 
-_MIN_WORDS = 8
 
 # Numbered headings, figure/table captions and bullet items: structural, not
 # prose, and rewriting them breaks cross-references.
@@ -69,6 +69,7 @@ class PdfAdapter(DocumentAdapter):
         super().__init__(path)
         self._blocks: Dict[str, dict] = {}
         self.pages_without_text = 0
+        self._column: Optional[tuple] = None
 
     def open(self) -> None:
         import fitz
@@ -102,6 +103,53 @@ class PdfAdapter(DocumentAdapter):
             return 11.0
         return max(tally.items(), key=lambda kv: kv[1])[0]
 
+    def _text_column(self) -> tuple:
+        """Marge gauche et largeur de la colonne de texte du document.
+
+        On prend le bord gauche *dominant*, pondere par le nombre de
+        caracteres, et non le plus petit : les paragraphes du corps partagent
+        tous la meme marge, tandis qu'en-tetes, pieds de page et tableaux sont
+        des exceptions.  Une mediane ou un mode resiste a ces exceptions la ou
+        un minimum leur cede immediatement.
+        """
+        if self._column is not None:
+            return self._column
+
+        gauche: Dict[float, int] = {}
+        droite: Dict[float, int] = {}
+        pages = min(self._doc.page_count, 60)
+        for pno in range(pages):
+            try:
+                data = self._doc[pno].get_text("dict")
+            except Exception:
+                continue
+            for b in data.get("blocks", []):
+                if b.get("type") != 0:
+                    continue
+                texte = "".join(s.get("text", "") for l in b.get("lines", [])
+                                for s in l.get("spans", []))
+                poids = len(texte.strip())
+                if poids < 40:
+                    # Un bloc trop court ne dit rien de la colonne : un titre
+                    # centre ou un numero de page pesent autant qu'un
+                    # paragraphe si on les compte a l'unite.
+                    continue
+                x0, _, x1, _ = b["bbox"]
+                gauche[round(x0 / 4.0) * 4.0] = gauche.get(round(x0 / 4.0) * 4.0, 0) + poids
+                droite[round(x1 / 4.0) * 4.0] = droite.get(round(x1 / 4.0) * 4.0, 0) + poids
+
+        if not gauche:
+            page = self._doc[0] if self._doc.page_count else None
+            largeur = page.rect.width if page is not None else 595.0
+            self._column = (0.0, largeur)
+            return self._column
+
+        bord_g = max(gauche.items(), key=lambda kv: kv[1])[0]
+        bord_d = max(droite.items(), key=lambda kv: kv[1])[0]
+        largeur = max(bord_d - bord_g, 80.0)
+        self._column = (bord_g, largeur)
+        return self._column
+
     def units(self) -> List[TextUnit]:
         out: List[TextUnit] = []
         body_size = self._body_size()
@@ -114,15 +162,15 @@ class PdfAdapter(DocumentAdapter):
             all_boxes = [b["bbox"] for b in data.get("blocks", [])]
             page_bottom = page.rect.y1 - 28.0        # keep a bottom margin
 
-            # The page's text column, from the blocks themselves rather than
-            # assumed margins.
-            text_boxes = [b["bbox"] for b in data.get("blocks", [])
-                          if b.get("type") == 0]
-            if text_boxes:
-                col_left = min(bb[0] for bb in text_boxes)
-                col_width = max(bb[2] for bb in text_boxes) - col_left
-            else:
-                col_left, col_width = 0.0, page.rect.width
+            # La colonne de texte du document, mesuree une fois pour toutes.
+            #
+            # Elle etait deduite par page avec min(x0) et max(x1), ce qui la
+            # rendait fausse des qu'un seul element deborde : un en-tete, un
+            # numero de page ou un tableau pleine largeur tirait la marge
+            # gauche vers zero, et le test de colonne rejetait ensuite tous
+            # les paragraphes de la page.  Sur un rapport de 109 pages, cela
+            # donnait zero bloc modifiable - le document paraissait vide.
+            col_left, col_width = self._text_column()
             found = bool([b for b in data.get("blocks", []) if b.get("type") == 0])
 
             # Group blocks into paragraphs before doing anything else.
@@ -180,12 +228,22 @@ class PdfAdapter(DocumentAdapter):
                 # document ressortait a moitie nettoye.  0,45 laisse passer les
                 # paragraphes tout en ecartant titres et legendes, qui sont de
                 # toute facon filtres par la taille et la ponctuation finale.
-                spans_column = (x0 <= col_left + 8.0
+                # Le bord gauche est compare a la marge dominante, avec une
+                # tolerance des deux cotes : un paragraphe peut commencer
+                # quelques points a droite (retrait) ou a gauche (puce
+                # debordante) sans cesser d'appartenir a la colonne.
+                spans_column = (abs(x0 - col_left) <= 14.0
                                 and (x1 - x0) >= col_width * 0.45)
-                n_words = len(re.findall(r"[^\W\d_]+", text, re.UNICODE))
+                # « Est-ce de la prose ? » est une question de texte, pas de
+                # mise en page : on pose la meme que pour la notation, au lieu
+                # d'exiger un point final.  Cette exigence ecartait 124 des 285
+                # paragraphes d'un rapport de 109 pages - un paragraphe coupe
+                # par un saut de page perd sa ponctuation, et une enumeration
+                # se termine par un point-virgule.  Restent ici les conditions
+                # qui relevent vraiment de la page : la taille de police, la
+                # colonne, et le fait de ne pas etre une legende.
                 editable = (
-                    n_words >= _MIN_WORDS
-                    and text.rstrip()[-1:] in ".!?…"
+                    metrics.is_prose(text)
                     and style["size"] <= body_size * 1.12
                     and spans_column
                     and not _LIST_OR_CAPTION.match(text)

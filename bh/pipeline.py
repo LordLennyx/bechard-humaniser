@@ -149,13 +149,19 @@ class Pipeline:
                 return result
 
             joined = "\n\n".join(u.text for u in editable)
+            # Le score porte sur tout le texte lisible, pas sur les seuls blocs
+            # que l'on sait reecrire.  Un PDF n'expose comme modifiables que les
+            # paragraphes tenant dans la colonne : le noter sur ce sous-ensemble
+            # donnait 56 % la ou le meme document en .docx donnait 3 %.  Le
+            # score doit decrire le document, pas notre capacite a le retoucher.
+            lisible = "\n\n".join(u.text for u in units if u.text.strip())
             result.words = len(metrics.words(joined))
             lang = (self.options.language if self.options.language != "auto"
-                    else detect_language(joined[:40000]))
+                    else detect_language(lisible[:40000]))
             result.language = lang
 
             progress(0.10, "Scoring original")
-            before = self._score(joined, lang)
+            before = self._score(lisible, lang)
             result.score_before = metrics.ai_score(before)
             result.label_before = metrics.label(result.score_before)
 
@@ -179,7 +185,10 @@ class Pipeline:
             result.output = target
 
             progress(0.94, "Scoring result")
-            after_text = "\n\n".join(updates.get(u.uid, u.text) for u in editable)
+            # Meme base que le score initial, sans quoi la comparaison
+            # avant/apres opposerait deux echantillons differents.
+            after_text = "\n\n".join(updates.get(u.uid, u.text)
+                                     for u in units if u.text.strip())
             after = self._score(after_text, lang)
             result.score_after = metrics.ai_score(after)
             result.label_after = metrics.label(result.score_after)
@@ -198,8 +207,12 @@ class Pipeline:
 
     # ------------------------------------------------------------------
     def _score(self, text: str, lang: str) -> metrics.Metrics:
+        # On ne note que la prose.  Page de garde, sommaire, titres et cellules
+        # de tableau ne sont pas des phrases : les mesurer comme telles faisait
+        # exploser l'ecart-type des longueurs et bloquait des rapports entiers
+        # a 100 % alors que leur redaction etait propre.
         h = Humanizer(self.options.clone(language=lang, use_embeddings=False))
-        return h._measure(text, lang)
+        return h._measure(metrics.prose_for_scoring(text), lang)
 
     def _process(self, units, adapter, lang: str,
                  progress: Progress) -> Dict[str, str]:
