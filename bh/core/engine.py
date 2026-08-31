@@ -756,11 +756,8 @@ def humanize_text(text: str, options: Options | None = None) -> Tuple[str, Repor
 def analyze(text: str, language: str = "auto") -> Tuple[float, metrics.Metrics]:
     """Score a text without modifying it.
 
-    La note porte sur la prose seule : titres, sommaires et lignes de tableau
-    ne sont pas des phrases, et les compter comme telles fausse toutes les
-    statistiques de longueur (voir ``metrics.prose_for_scoring``).
-    """
+"""
     lang = language if language != "auto" else detect_language(text)
     h = Humanizer(Options(language=lang, use_embeddings=False))
-    m = h._measure(metrics.prose_for_scoring(text), lang)
+    m = h._measure(text, lang)
     return metrics.ai_score(m), m

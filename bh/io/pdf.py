@@ -44,6 +44,14 @@ _LIST_OR_CAPTION = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\s|[-*•●▪]\s|Figure\s|Tableau\s|Table\s|Annexe\s|"
     r"Source\s*:|Fig\.|Tab\.)", re.I)
 
+_MIN_WORDS = 8
+
+
+def _wordy(text: str) -> bool:
+    """Assez de mots pour etre de la prose plutot qu'un titre."""
+    return len(re.findall(r"[^\W\d_]+", text, re.UNICODE)) >= _MIN_WORDS
+
+
 _HYPHEN_BREAK = re.compile(r"(\w)-\s*\n\s*(\w)")
 _SOFT_WRAP = re.compile(r"\s*\n\s*")
 
@@ -243,7 +251,7 @@ class PdfAdapter(DocumentAdapter):
                 # qui relevent vraiment de la page : la taille de police, la
                 # colonne, et le fait de ne pas etre une legende.
                 editable = (
-                    metrics.is_prose(text)
+                    _wordy(text)
                     and style["size"] <= body_size * 1.12
                     and spans_column
                     and not _LIST_OR_CAPTION.match(text)

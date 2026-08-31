@@ -212,7 +212,7 @@ class Pipeline:
         # exploser l'ecart-type des longueurs et bloquait des rapports entiers
         # a 100 % alors que leur redaction etait propre.
         h = Humanizer(self.options.clone(language=lang, use_embeddings=False))
-        return h._measure(metrics.prose_for_scoring(text), lang)
+        return h._measure(text, lang)
 
     def _process(self, units, adapter, lang: str,
                  progress: Progress) -> Dict[str, str]:

@@ -68,106 +68,12 @@ def words(text: str) -> List[str]:
 
 
 def split_sentences(text: str) -> List[str]:
-    """Cheap sentence splitter used for metrics (the engine uses spaCy).
-
-    Une fin de paragraphe est une fin de phrase, meme sans point final.  Le
-    decoupage ne reposait que sur la ponctuation : deux blocs consecutifs sans
-    point - courant dans un PDF, ou un paragraphe coupe par un saut de page
-    perd sa ponctuation - se collaient en une seule pseudo-phrase.  Sur un
-    rapport de 109 pages cela produisait des phrases de 150 a 190 mots, qui
-    faisaient a elles seules monter l'ecart-type de 16,9 a 26,8 et bloquaient
-    le document a 100 %.
-    """
+    """Cheap sentence splitter used for metrics (the engine uses spaCy)."""
     text = text.strip()
     if not text:
         return []
-    out: List[str] = []
-    for bloc in re.split(r"\n\s*\n|\n", text):
-        bloc = bloc.strip()
-        if not bloc:
-            continue
-        out.extend(p.strip() for p in _SENT_SPLIT.split(bloc) if p.strip())
-    return out
-
-
-# ---------------------------------------------------------------------------
-# Selection de la prose avant notation
-# ---------------------------------------------------------------------------
-# Un document reel n'est pas fait que de phrases : page de garde, sommaire,
-# titres, cellules de tableau, legendes.  Mesurees comme si c'etaient des
-# phrases, ces lignes faussent toutes les statistiques de longueur.
-#
-# Cas mesure sur un rapport de 109 pages : sd_sent_len = 23,74 (plafond humain
-# 21,00) pour un score de 99,8 %, alors qu'aucune autre composante ne sortait
-# de sa bande - le vocabulaire etait deja propre.  En ne notant que la prose,
-# le meme document tombe a 4,1 % avec sd_sent_len = 14,17.  Les 100 % ne
-# mesuraient pas l'ecriture, ils mesuraient la mise en page.
-#
-# Les lignes ecartees ici ne sont pas epargnees par le nettoyage : elles sont
-# traitees comme le reste.  Elles ne servent simplement pas a noter.
-
-#: Points de conduite suivis d'un numero : la signature d'un sommaire.  On les
-#: cherche PARTOUT dans le bloc, pas seulement a la fin : dans un PDF, plusieurs
-#: entrees de sommaire fusionnent en un seul bloc de cent cinquante mots, qui
-#: passait alors pour de la prose au seul titre de sa longueur.
-_TOC_LEADER = re.compile(r"\.{3,}\s*\d")
-
-#: Fin de ligne d'un sommaire sans points de conduite : un numero isole apres
-#: une tabulation ou une longue suite d'espaces.
-_TOC_TAIL = re.compile(r"(?:\t|\s{3,})\d+\s*$")
-
-#: En dessous de ce nombre de mots, un bloc n'est pas une phrase.
-_PROSE_MIN_WORDS = 8
-
-#: Au-dela, la longueur suffit : le bloc est de la prose quelle que soit sa
-#: ponctuation finale.  Exiger un point partout ecartait des paragraphes de
-#: soixante mots terminant par un point-virgule - les enumerations, qui sont
-#: partout dans la redaction academique francaise.
-_PROSE_LONG_ENOUGH = 25
-
-#: En deca, le filtre n'a pas assez de matiere pour etre fiable : on note tout.
-_PROSE_MIN_TOTAL = 120
-
-
-def is_prose(block: str) -> bool:
-    """Vrai si le bloc se lit comme de la prose, pas comme une structure.
-
-    Deux regimes, parce qu'un seul critere ne tient pas :
-
-      * un bloc long est de la prose par sa seule longueur - aucun titre, aucune
-        cellule de tableau ne fait vingt-cinq mots ;
-      * un bloc court doit se terminer comme une phrase pour etre distingue d'un
-        titre, d'une legende ou d'une ligne de sommaire.
-    """
-    t = block.strip()
-    if not t or _TOC_LEADER.search(t) or _TOC_TAIL.search(t):
-        return False
-    mots = words(t)
-    if len(mots) < _PROSE_MIN_WORDS:
-        return False
-    # Une ligne entierement capitalisee est un titre, meme ponctuee.
-    lettres = [c for c in t if c.isalpha()]
-    if lettres and sum(1 for c in lettres if c.isupper()) / len(lettres) > 0.7:
-        return False
-    if len(mots) >= _PROSE_LONG_ENOUGH:
-        return True
-    return t.rstrip("\"'”’)]}").rstrip()[-1:] in ".!?…"
-
-
-def prose_for_scoring(text: str) -> str:
-    """Ne garde que les blocs de prose, pour la notation.
-
-    Retombe sur le texte complet quand le filtre ne laisse pas assez de
-    matiere : un diaporama, un tableur ou une note breve n'ont pas de prose au
-    sens strict, et il vaut mieux les noter imparfaitement que pas du tout.
-    """
-    blocs = [b for b in re.split(r"\n+", text or "") if b.strip()]
-    if not blocs:
-        return text
-    gardes = [b for b in blocs if is_prose(b)]
-    if len(gardes) < 3 or len(words("\n".join(gardes))) < _PROSE_MIN_TOTAL:
-        return text
-    return "\n\n".join(gardes)
+    parts = _SENT_SPLIT.split(text)
+    return [p.strip() for p in parts if p.strip()]
 
 
 @dataclass

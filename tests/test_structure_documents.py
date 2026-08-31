@@ -1,19 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Un document structure ne doit pas etre pris pour du texte genere.
+"""Deux defauts de fidelite au document, tous deux trouves sur un rapport reel.
 
-Deux defauts reels, tous deux causes par une statistique globale contaminee
-par des elements qui ne sont pas de la prose :
-
-1. **Notation.** Sur un rapport de 109 pages, page de garde, sommaire, titres
-   et cellules de tableau etaient mesures comme des phrases. L'ecart-type des
-   longueurs montait a 23,74 (plafond humain 21,00) et le document restait
-   bloque a 100 % alors qu'aucune autre composante ne sortait de sa bande.
-
-2. **Lecture des PDF.** La colonne de texte etait deduite avec ``min(x0)`` sur
+1. **Lecture des PDF.** La colonne de texte etait deduite avec ``min(x0)`` sur
    tous les blocs de la page. Un seul element pleine largeur - en-tete, pied de
    page, tableau - ramenait la marge gauche a zero, et le test de colonne
-   rejetait ensuite chaque paragraphe. Le meme rapport en PDF donnait zero bloc
-   modifiable : l'application le declarait vide.
+   rejetait ensuite chaque paragraphe. Un rapport de 109 pages donnait zero
+   bloc modifiable : l'application le declarait vide.
+
+2. **Images Word.** ``run.text = ...`` remplace TOUS les enfants du run par un
+   noeud de texte. Un run portant une image inline la perdait donc des qu'on y
+   reecrivait : cinq figures sur dix-huit disparaissaient sans un mot.
+
+Une troisieme correction a ete tentee puis retiree : ne noter que les
+paragraphes reconnus comme de la prose. Elle supprimait bien un faux positif,
+mais faisait retomber TOUT document reel a 3 % - la note ne distinguait plus
+rien. Voir le commentaire en tete de bh/core/metrics.py.
 """
 
 import os
@@ -69,52 +70,7 @@ STRUCTURE = [
 
 
 def main():
-    print("\n1. Reconnaissance de la prose")
-    check("un paragraphe est de la prose", M.is_prose(PROSE))
-    for ligne in STRUCTURE:
-        check(f"rejete : {ligne[:40]!r}", not M.is_prose(ligne))
-
-    print("\n2. Une enumeration reste de la prose")
-    # Un paragraphe long qui se termine par un point-virgule : exiger un point
-    # final ecartait des blocs de soixante mots parfaitement redigés.
-    enumeration = (
-        "une chambre magmatique alimentee par du magma venant du manteau et "
-        "jouant le role de reservoir dans lequel le magma peut evoluer "
-        "chimiquement avant de remonter vers la surface par une cheminee ;"
-    )
-    check("paragraphe long termine par un point-virgule", M.is_prose(enumeration),
-          f"{len(M.words(enumeration))} mots")
-    check("phrase courte sans ponctuation finale rejetee",
-          not M.is_prose("Nature et outils de l'etude retenus"))
-
-    print("\n3. La structure ne fausse plus les longueurs de phrase")
-    # On teste le mecanisme, pas un score de bout en bout : un corpus de test
-    # assez petit pour tenir dans un fichier est forcement degenere, et son
-    # score ne prouve rien. La grandeur en cause est l'ecart-type des longueurs
-    # de phrase, que les lignes de structure font gonfler.
-    doc = "\n".join(STRUCTURE * 6 + PARAGRAPHES * 3)
-    from bh.core.engine import Humanizer, Options
-
-    h = Humanizer(Options(language="fr", use_embeddings=False))
-    avec = h._measure(doc, "fr")
-    sans = h._measure(M.prose_for_scoring(doc), "fr")
-    check("la structure gonflait l'ecart-type des longueurs",
-          sans.sd_sent_len < avec.sd_sent_len,
-          f"sd_sent_len {avec.sd_sent_len:.2f} -> {sans.sd_sent_len:.2f}")
-
-    garde = M.prose_for_scoring(doc)
-    check("aucune ligne de structure ne subsiste",
-          not any(ligne in garde for ligne in STRUCTURE),
-          f"{len(M.words(garde))} mots retenus sur {len(M.words(doc))}")
-
-    print("\n4. Repli quand il n'y a pas de prose")
-    maigre = "Titre\nAutre titre\nEncore un titre"
-    check("un texte sans prose est note tel quel",
-          M.prose_for_scoring(maigre) == maigre)
-    check("un texte de prose pure passe intact",
-          M.prose_for_scoring(PROSE).strip() == PROSE.strip())
-
-    print("\n5. Colonne de texte d'un PDF, robuste aux debordements")
+    print("\n1. Colonne de texte d'un PDF, robuste aux debordements")
     import fitz
 
     chemin = os.path.join(os.environ.get("TEMP", "."), "bh_colonne.pdf")
@@ -148,7 +104,7 @@ def main():
     except OSError:
         pass
 
-    print("\n6. Une figure survit a la reecriture de son paragraphe")
+    print("\n2. Une figure survit a la reecriture de son paragraphe")
     # ``run.text = ...`` remplace TOUS les enfants du run par du texte : une
     # image inline logee dans le meme run disparaissait sans un mot. Sur un
     # rapport reel, cinq figures sur dix-huit etaient perdues.
@@ -187,6 +143,53 @@ def main():
             os.remove(f)
         except OSError:
             pass
+
+    print("\n3. La note distingue encore un document genere d'un document humain")
+    # Le garde-fou qui manquait.
+    #
+    # Une modification de la notation - ne mesurer que les paragraphes reconnus
+    # comme de la prose - a fait retomber TOUS les documents reels a 3 %. Les
+    # tests de l'epoque ne l'ont pas vu : ils portaient sur des extraits de 130
+    # a 350 mots, satures de marqueurs, qui restent a 100 % quoi qu'on fasse.
+    # Il faut donc noter de vrais documents, longs, des deux classes.
+    from bh.core.engine import analyze
+    from bh import io as bhio
+
+    def score_document(chemin):
+        adaptateur = bhio.open_document(chemin)
+        try:
+            texte = "\n\n".join(u.text for u in adaptateur.units() if u.editable)
+        finally:
+            adaptateur.close()
+        return analyze(texte)[0]
+
+    racine = os.path.dirname(os.path.abspath(__file__))
+    genere = os.path.join(racine, "fixtures", "ia_memoire.docx")
+    if os.path.exists(genere):
+        note = score_document(genere)
+        check("un memoire entierement genere reste au-dessus de 60 %",
+              note >= 60.0, f"{note:.1f} %")
+
+    humains = []
+    for dossier in ("human", "human_fr"):
+        d = os.path.join(os.path.dirname(racine), "calib", dossier)
+        if not os.path.isdir(d):
+            continue
+        for nom in sorted(os.listdir(d)):
+            if nom.endswith(".txt"):
+                t = open(os.path.join(d, nom), encoding="utf-8",
+                         errors="replace").read()
+                if len(M.words(t)) >= 400:
+                    humains.append(analyze(t)[0])
+    if humains:
+        check("aucun texte humain au-dessus de 30 %", max(humains) <= 30.0,
+              f"maximum {max(humains):.1f} % sur {len(humains)} textes")
+        # Sans cet ecart, la note ne sert a rien meme si les deux bornes
+        # ci-dessus sont respectees.
+        if os.path.exists(genere):
+            check("l'ecart entre les deux classes depasse 50 points",
+                  note - max(humains) > 50.0,
+                  f"{note - max(humains):.1f} points")
 
     rates = [n for n, ok in resultats if not ok]
     print(f"\n{'=' * 62}")
